@@ -1,0 +1,180 @@
+import sympy as sp
+from mpmath import mp, sinh, quad, exp, sin, cos, nstr
+import numpy as np
+import matplotlib.pyplot as plt
+
+mp.dps = 40
+x = sp.Symbol('x')
+# KUADRATUR GAUSS–ABEL
+import sympy as sp
+from mpmath import mp, sinh, quad, exp, sin, cos, nstr
+import numpy as np
+import matplotlib.pyplot as plt
+
+mp.dps = 40
+x = sp.Symbol('x')
+
+# 1. Polinomial Abel
+def abel_polynomials(n_max):
+    P = [sp.Integer(1), x]
+    for n in range(1, n_max):
+        next_P = x*P[n] - (n*(n+1)/4)*P[n-1]
+        P.append(sp.expand(next_P))
+    return P
+
+# 2. Fungsi bobot Abel
+def abel_weight(t):
+    return t / (2 * sinh(mp.pi * t))
+
+# 3. Kuadratur Gauss–Abel
+def gauss_abel_quadrature(n, g_func):
+    P = abel_polynomials(n)
+    Pn = P[n]
+    dPn = sp.diff(Pn, x)
+    roots = sorted([r.evalf() for r in sp.nroots(Pn)])  # sympy Float list
+
+    # Hitung bobot
+    weights = []
+    for rj in roots:
+        dP_val = dPn.subs(x, rj)
+        # definisi h_j(x) = Pn(x) / ((x - rj) * Pn'(rj))
+        h_j = sp.lambdify(x, Pn / ((x - rj) * dP_val), "mpmath")
+        integrand = lambda t: h_j(t) * abel_weight(t)
+        wj = quad(integrand, [-mp.inf, mp.inf])
+        weights.append(wj)
+
+    # Aproksimasi integral
+    I_approx = sum(g_func(roots[j]) * weights[j] for j in range(len(roots)))
+
+    return I_approx, roots, weights
+
+# 4. Fungsi uji (bisa diganti)
+def g1(x): return 1 / (x**2 + 1)
+def g2(x): return mp.e**(-x**2)
+def g3(x): return mp.sin(x)
+def g4(x): return 1 / (1 + x**4)
+def g5(x): return mp.cos(x) / (1 + x**2)
+
+# 5. Integral eksak numerik
+def exact_integral(g_func):
+    f = lambda t: g_func(t) * abel_weight(t)
+    return quad(f, [-mp.inf, mp.inf])
+
+# 6. Main Program
+if __name__ == "__main__":
+    n = 4
+    g_func = g1  # ganti fungsi uji di sini
+
+    I_approx, roots, weights = gauss_abel_quadrature(n, g_func)
+    I_exact = exact_integral(g_func)
+    error = abs(I_exact - I_approx)
+
+    print("===========================================")
+    print(f" Kuadratur Gauss–Abel Orde {n}")
+    print("===========================================")
+    print("Titik Kuadratur (x_j):")
+    for j, r in enumerate(roots, 1):
+        # r adalah sympy Float, kita format dengan float()
+        print(f"x{j} = {float(r):.6f}")
+    print("\nBobot Kuadratur (w_j):")
+    for j, w in enumerate(weights, 1):
+        # w adalah mpmath.mpf -> konversi ke float untuk format, atau pakai nstr untuk string presisi
+        # Saya tampilkan dua versi: formatted float dan nstr (presisi mp)
+        try:
+            print(f"w{j} = {float(w):.6f}   (mpstr: {nstr(w,12)})")
+        except (TypeError, ValueError):
+            # fallback ke string jika konversi float gagal
+            print(f"w{j} = {nstr(w,12)}")
+
+    print("\nHasil Integral:")
+    print(f"I_eksak   = {nstr(I_exact, 12)}")
+    print(f"I_approx  = {nstr(I_approx, 12)}")
+    print(f"Galat abs = {nstr(error, 12)}")
+# VISUALISASI KUADRATUR GAUSS–ABEL UNTUK BERBAGAI FUNGSI UJI
+
+# Fungsi bobot Abel
+def abel_weight(t):
+    return t / (2 * sinh(mp.pi * t))
+
+# Fungsi-fungsi uji
+def g1(x): return 1 / (x**2 + 1)
+def g2(x): return mp.e**(-x**2)
+def g3(x): return mp.sin(x)
+def g4(x): return 1 / (1 + x**4)
+def g5(x): return mp.cos(x) / (1 + x**2)
+
+# Titik kuadratur (contoh n = 4 dari hasil perhitungan Abel)
+xj = [-2.1632, -0.5662, 0.5662, 2.1632]
+wj = [0.005, 0.12, 0.12, 0.005]
+
+# Fungsi plot
+def plot_abel_visual(g_func, label):
+    x_vals = np.linspace(-3, 3, 400)
+    g_vals = [g_func(xi) for xi in x_vals]
+    w_vals = [abel_weight(xi) for xi in x_vals]
+    scaled = [10 * g_func(xi) * abel_weight(xi) for xi in x_vals]
+
+    plt.figure(figsize=(8, 4.5))
+    plt.plot(x_vals, g_vals, 'b-', lw=2, label=f'g(x) = {label}')
+    plt.plot(x_vals, scaled, 'r--', lw=1.5, label='g(x)·w(x)')
+    plt.scatter(xj, [g_func(float(xx)) for xx in xj],
+                color='orange', s=80, zorder=5, label='Titik Kuadratur')
+
+    plt.title(f'Visualisasi Kuadratur Gauss–Abel untuk g(x) = {label}')
+    plt.xlabel('x')
+    plt.ylabel('Nilai Fungsi')
+    plt.grid(True, linestyle='--', alpha=0.6)
+    plt.legend()
+    plt.show()
+
+# Panggil visualisasi untuk beberapa fungsi uji
+plot_abel_visual(g1, "1/(x²+1)")
+plot_abel_visual(g2, "e^(-x²)")
+plot_abel_visual(g3, "sin(x)")
+plot_abel_visual(g4, "1/(1+x⁴)")
+plot_abel_visual(g5, "cos(x)/(1+x²)")
+
+# VISUALISASI PERBANDINGAN KUADRATUR GAUSS–ABEL
+
+# Fungsi bobot Abel
+def abel_weight(t):
+    return t / (2 * sinh(mp.pi * t))
+
+# Fungsi-fungsi uji
+def g1(x): return 1 / (x**2 + 1)
+def g2(x): return mp.e**(-x**2)
+def g3(x): return mp.cos(x) / (1 + x**2)
+
+fungsi_uji = [
+    (g1, "1/(x²+1)"),
+    (g2, "e^(-x²)"),
+    (g3, "cos(x)/(1+x²)")
+]
+
+# Titik dan bobot kuadratur (n=4 hasil dari teori Abel)
+xj = [-2.1632, -0.5662, 0.5662, 2.1632]
+wj = [0.005, 0.12, 0.12, 0.005]
+
+# Plot semua fungsi dalam satu gambar
+x_vals = np.linspace(-3, 3, 400)
+
+plt.figure(figsize=(10, 6))
+colors = ['blue', 'green', 'red', 'purple', 'orange']
+
+for (g_func, label), color in zip(fungsi_uji, colors):
+    g_vals = [g_func(xi) for xi in x_vals]
+    scaled = [8 * g_func(xi) * abel_weight(xi) for xi in x_vals]  # skala biar terlihat
+    plt.plot(x_vals, g_vals, color=color, lw=2, label=f"g(x) = {label}")
+    plt.plot(x_vals, scaled, color=color, lw=1, linestyle='--', alpha=0.6)
+
+# Titik kuadratur
+plt.scatter(xj, [0]*len(xj), color='black', s=80, marker='x', label='Titik Kuadratur Abel')
+
+# Tata letak dan gaya
+plt.title("Perbandingan Fungsi Uji pada Kuadratur Gauss–Abel Orde 4", fontsize=13)
+plt.xlabel("x")
+plt.ylabel("g(x) dan g(x)·w(x) (diskalakan)")
+plt.grid(True, linestyle='--', alpha=0.6)
+plt.legend(loc='upper right', fontsize=9)
+plt.tight_layout()
+plt.show()
